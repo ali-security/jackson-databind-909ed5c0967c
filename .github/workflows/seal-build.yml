@@ -1,0 +1,41 @@
+name: seal-build
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - seal_jdk: '7'
+            goal: test
+          - seal_jdk: '8'
+            goal: package
+    env:
+      SEAL_JDK: ${{ matrix.seal_jdk }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+      - name: Build and test
+        shell: bash
+        run: |
+          source .github/scripts/seal-env.sh
+          mvn -B -V -e -ntp clean ${{ matrix.goal }} -Dmaven.javadoc.skip=true
+      - name: Test summary
+        if: always()
+        run: python3 .github/scripts/seal-surefire-summary.py target/surefire-reports
+      - name: Upload jar
+        if: matrix.seal_jdk == '8'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jackson-databind-jar
+          path: target/jackson-databind-2.9.5.jar
+          if-no-files-found: error
